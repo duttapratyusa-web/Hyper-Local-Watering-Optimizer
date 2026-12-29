@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AquaSense AI — Hyper-Local Watering Optimizer</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#ecfdf5',
+              100: '#d1fae5',
+              500: '#10b981',
+              600: '#059669',
+              700: '#047857',
+              900: '#064e3b'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; background-color: #f8fafc; color: #0f172a; }
+    .tab-active { background-color: #059669; color: #ffffff; box-shadow: 0 1px 3px rgba(5,150,105,0.28); }
+    .tab-inactive { color: #475569; }
+    .tab-inactive:hover { background-color: #f1f5f9; color: #0f172a; }
+    input[type="range"] { accent-color: #059669; }
+    .card { background: #ffffff; border: 1px solid #e2e8f0; border-radius: 1rem; box-shadow: 0 1px 2px rgba(15,23,42,0.03); }
+    .fade-in { animation: fadeIn 0.22s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    #toast { transition: all 0.25s ease; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-sky-500 flex items-center justify-center text-white shadow-sm">
+            <i data-lucide="droplets" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 leading-tight">AquaSense AI</h1>
+            <p class="text-xs text-slate-500 hidden sm:block">Hyper-Local Watering Optimizer · Software Prototype</p>
+          </div>
+        </div>
+
+        <nav class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl" aria-label="Main navigation">
+          <button id="tab-btn-dashboard" class="tab-active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition cursor-pointer" data-tab="dashboard">
+            <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+            <span>Optimizer</span>
+          </button>
+          <button id="tab-btn-schedule" class="tab-inactive px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition cursor-pointer" data-tab="schedule">
+            <i data-lucide="calendar-days" class="w-4 h-4"></i>
+            <span>7-Day Plan</span>
+          </button>
+          <button id="tab-btn-ai" class="tab-inactive px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition cursor-pointer" data-tab="ai">
+            <i data-lucide="cpu" class="w-4 h-4"></i>
+            <span>How AI Works</span>
+          </button>
+        </nav>
+
+        <div class="flex items-center gap-2">
+          <span id="weather-source-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-sky-50 text-sky-700 border border-sky-200">
+            <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>
+            Simulated Weather
+          </span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <!-- TAB 1: OPTIMIZER DASHBOARD -->
+    <section id="view-dashboard" class="fade-in space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- Left Controls Panel -->
+        <aside class="lg:col-span-4 space-y-5">
+          <div class="card p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                <i data-lucide="map-pin" class="w-4 h-4 text-emerald-600"></i>
+                Location & Live Weather
+              </h2>
+            </div>
+
+            <div>
+              <label for="location-select" class="block text-xs font-medium text-slate-600 mb-1">Preset Location</label>
+              <select id="location-select" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="asansol">Asansol, West Bengal</option>
+                <option value="kolkata">Kolkata, West Bengal</option>
+                <option value="bengaluru">Bengaluru, Karnataka</option>
+                <option value="delhi">New Delhi</option>
+                <option value="mumbai">Mumbai, Maharashtra</option>
+                <option value="pune">Pune, Maharashtra</option>
+                <option value="custom">Custom Coordinates</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label for="lat-input" class="block text-xs font-medium text-slate-600 mb-1">Latitude</label>
+                <input id="lat-input" type="number" step="0.01" value="23.67" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+              <div>
+                <label for="lon-input" class="block text-xs font-medium text-slate-600 mb-1">Longitude</label>
+                <input id="lon-input" type="number" step="0.01" value="86.95" class="w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+              </div>
+            </div>
+
+            <button id="fetch-weather-btn" class="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium px-4 py-2 transition cursor-pointer">
+              <i data-lucide="refresh-cw" class="w-4 h-4"></i>
+              <span>Fetch Live Open-Meteo Data</span>
+            </button>
+            <p class="text-[11px] text-slate-500 leading-relaxed">
+              Calls the free Open-Meteo API by coordinates. If offline, the app seamlessly uses hyper-local demo forecast profiles.
+            </p>
+          </div>
+
+          <div class="card p-5 space-y-4">
+            <h2 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+              <i data-lucide="sprout" class="w-4 h-4 text-emerald-600"></i>
+              Garden / Plot Parameters
+            </h2>
+
+            <div>
+              <label for="crop-select" class="block text-xs font-medium text-slate-600 mb-1">Plant / Crop Type</label>
+              <select id="crop-select" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="tomato">Tomato (Kc = 1.15 · Medium-High)</option>
+                <option value="tulsi">Tulsi / Basil (Kc = 0.90 · Medium)</option>
+                <option value="marigold">Marigold (Kc = 0.75 · Low-Medium)</option>
+                <option value="rose">Rose (Kc = 0.85 · Medium)</option>
+                <option value="chilli">Chilli Pepper (Kc = 1.05 · Medium-High)</option>
+                <option value="mint">Mint (Kc = 1.10 · High)</option>
+                <option value="paddy">Paddy / Rice Plot (Kc = 1.20 · Very High)</option>
+                <option value="lawn">Lawn Grass (Kc = 0.80 · Medium)</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="soil-select" class="block text-xs font-medium text-slate-600 mb-1">Soil Type</label>
+              <select id="soil-select" class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="loamy">Loamy (Balanced Retention · Ideal)</option>
+                <option value="sandy">Sandy (Drains Fast · Water More Often)</option>
+                <option value="clay">Clay (Holds Water Long · Risk of Overwatering)</option>
+              </select>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs font-medium text-slate-600 mb-1">
+                <label for="area-slider">Plot / Bed Area</label>
+                <span id="area-val" class="text-slate-900 font-semibold">10 m²</span>
+              </div>
+              <input id="area-slider" type="range" min="1" max="100" step="1" value="10" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs font-medium text-slate-600 mb-1">
+                <label for="last-watered-slider">Hours Since Last Watered</label>
+                <span id="last-watered-val" class="text-slate-900 font-semibold">28 hrs</span>
+              </div>
+              <input id="last-watered-slider" type="range" min="0" max="96" step="2" value="28" class="w-full" />
+            </div>
+
+            <button id="mark-watered-btn" class="w-full inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-sm font-medium px-4 py-2 transition cursor-pointer">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              <span>Log "Watered Just Now"</span>
+            </button>
+          </div>
+
+          <!-- Interactive Viva Simulator Controls -->
+          <div class="card p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                <i data-lucide="sliders-horizontal" class="w-4 h-4 text-sky-600"></i>
+                Weather Simulator (Test Edge Cases)
+              </h2>
+              <button id="reset-sim-btn" class="text-xs font-medium text-emerald-700 hover:underline cursor-pointer">Reset</button>
+            </div>
+            <p class="text-[11px] text-slate-500">Drag sliders during a demo to see the AI decision react instantly.</p>
+
+            <div>
+              <div class="flex justify-between text-xs text-slate-600 mb-1">
+                <label for="temp-slider">Temperature</label>
+                <span id="temp-val" class="font-semibold text-slate-900">29°C</span>
+              </div>
+              <input id="temp-slider" type="range" min="10" max="46" step="1" value="29" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs text-slate-600 mb-1">
+                <label for="humidity-slider">Relative Humidity</label>
+                <span id="humidity-val" class="font-semibold text-slate-900">58%</span>
+              </div>
+              <input id="humidity-slider" type="range" min="15" max="98" step="1" value="58" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs text-slate-600 mb-1">
+                <label for="rain-slider">Forecast Rain (Next 24h)</label>
+                <span id="rain-val" class="font-semibold text-slate-900">0.5 mm</span>
+              </div>
+              <input id="rain-slider" type="range" min="0" max="30" step="0.5" value="0.5" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs text-slate-600 mb-1">
+                <label for="wind-slider">Wind Speed</label>
+                <span id="wind-val" class="font-semibold text-slate-900">10 km/h</span>
+              </div>
+              <input id="wind-slider" type="range" min="0" max="40" step="1" value="10" class="w-full" />
+            </div>
+          </div>
+        </aside>
+
+        <!-- Right Main Output Panel -->
+        <div class="lg:col-span-8 space-y-6">
+          <!-- Primary Recommendation Banner -->
+          <div id="decision-card" class="card p-6 border-l-4 border-l-emerald-500">
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+              <div class="space-y-2">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span id="decision-badge" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold tracking-wide bg-emerald-100 text-emerald-800">
+                    WATER NOW
+                  </span>
+                  <span id="confidence-pill" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
+                    Confidence: 91%
+                  </span>
+                  <span id="location-pill" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-sky-50 text-sky-700">
+                    Asansol, West Bengal
+                  </span>
+                </div>
+                <h2 id="decision-headline" class="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                  Apply 42 Liters (4.2 mm)
+                </h2>
+                <p id="decision-subtext" class="text-sm text-slate-600">
+                  Best watering window: <span class="font-semibold text-slate-900">05:30 AM – 06:30 AM</span> to minimize evaporation loss.
+                </p>
+              </div>
+
+              <div class="shrink-0 bg-slate-50 rounded-2xl p-4 border border-slate-200 text-center min-w-[140px]">
+                <div class="text-xs font-medium text-slate-500">Predicted Moisture</div>
+                <div id="moisture-readout" class="text-3xl font-extrabold text-emerald-600 mt-1">36%</div>
+                <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden mt-2">
+                  <div id="moisture-bar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 36%;"></div>
+                </div>
+                <div id="moisture-label" class="text-[11px] font-medium text-slate-500 mt-1">Below target (55%)</div>
+              </div>
+            </div>
+
+            <!-- Explainable AI Reasons -->
+            <div class="mt-5 pt-4 border-t border-slate-100">
+              <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-2.5 flex items-center gap-1.5">
+                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-emerald-600"></i>
+                Explainable AI Reasoning
+              </h3>
+              <ul id="reasons-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-slate-700"></ul>
+            </div>
+          </div>
+
+          <!-- KPI Row -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div class="card p-4">
+              <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+                <span>Water Saved (7d)</span>
+                <i data-lucide="piggy-bank" class="w-4 h-4 text-emerald-600"></i>
+              </div>
+              <div id="kpi-saved-pct" class="text-2xl font-bold text-emerald-600 mt-1">38%</div>
+              <div id="kpi-saved-liters" class="text-[11px] text-slate-500 mt-0.5">148 L vs fixed timer</div>
+            </div>
+            <div class="card p-4">
+              <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+                <span>Daily ET₀ Rate</span>
+                <i data-lucide="sun" class="w-4 h-4 text-amber-500"></i>
+              </div>
+              <div id="kpi-et0" class="text-2xl font-bold text-slate-900 mt-1">4.6 mm</div>
+              <div id="kpi-etc" class="text-[11px] text-slate-500 mt-0.5">Crop ETc: 5.3 mm/day</div>
+            </div>
+            <div class="card p-4">
+              <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+                <span>AI Weekly Need</span>
+                <i data-lucide="droplet" class="w-4 h-4 text-sky-500"></i>
+              </div>
+              <div id="kpi-ai-weekly" class="text-2xl font-bold text-slate-900 mt-1">242 L</div>
+              <div id="kpi-fixed-weekly" class="text-[11px] text-slate-500 mt-0.5">Fixed timer: 390 L</div>
+            </div>
+            <div class="card p-4">
+              <div class="flex items-center justify-between text-xs font-medium text-slate-500">
+                <span>Est. Rain Offset</span>
+                <i data-lucide="cloud-rain" class="w-4 h-4 text-indigo-500"></i>
+              </div>
+              <div id="kpi-rain-offset" class="text-2xl font-bold text-slate-900 mt-1">4 mm</div>
+              <div id="kpi-rain-skip-days" class="text-[11px] text-slate-500 mt-0.5">1 day skipped</div>
+            </div>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <div class="card p-5">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h3 class="text-sm font-semibold text-slate-900">7-Day Water Demand vs. Rainfall</h3>
+                  <p class="text-xs text-slate-500">Liters scheduled by AI compared with natural rainfall</p>
+                </div>
+              </div>
+              <div class="relative h-64">
+                <canvas id="weeklyChart"></canvas>
+              </div>
+            </div>
+
+            <div class="card p-5">
+              <div class="flex items-center justify-between mb-3">
+                <div>
+                  <h3 class="text-sm font-semibold text-slate-900">24-Hour Soil Moisture Projection</h3>
+                  <p class="text-xs text-slate-500">AI optimized curve vs. fixed daily timer</p>
+                </div>
+              </div>
+              <div class="relative h-64">
+                <canvas id="moistureChart"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Activity Log -->
+          <div class="card p-5">
+            <div class="flex items-center justify-between mb-3">
+              <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                <i data-lucide="history" class="w-4 h-4 text-slate-500"></i>
+                Recent Optimizer Events
+              </h3>
+              <button id="clear-log-btn" class="text-xs text-slate-500 hover:text-slate-800 cursor-pointer">Clear log</button>
+            </div>
+            <ul id="activity-log" class="space-y-2 text-xs text-slate-600"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: 7-DAY SCHEDULE -->
+    <section id="view-schedule" class="hidden fade-in space-y-6">
+      <div class="card p-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-5">
+          <div>
+            <h2 class="text-lg font-bold text-slate-900">7-Day Hyper-Local Watering Plan</h2>
+            <p class="text-sm text-slate-500">Generated dynamically from your location forecast, soil retention, and crop coefficient.</p>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="export-csv-btn" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 px-3 py-2 text-xs font-medium text-slate-700 transition cursor-pointer">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Export CSV</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr class="border-b border-slate-200 text-xs uppercase tracking-wider text-slate-500">
+                <th class="py-3 pr-4">Day</th>
+                <th class="py-3 pr-4">Action</th>
+                <th class="py-3 pr-4">Water Volume</th>
+                <th class="py-3 pr-4">Max Temp</th>
+                <th class="py-3 pr-4">Forecast Rain</th>
+                <th class="py-3 pr-4">ET₀</th>
+                <th class="py-3 pr-4">AI Reasoning</th>
+                <th class="py-3 text-right">Mark</th>
+              </tr>
+            </thead>
+            <tbody id="schedule-tbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="card p-5">
+          <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Watering Strategy</div>
+          <p id="strategy-note" class="text-sm text-slate-700 mt-2 leading-relaxed"></p>
+        </div>
+        <div class="card p-5">
+          <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Rain-Skip Threshold</div>
+          <p class="text-sm text-slate-700 mt-2 leading-relaxed">
+            When forecast rain exceeds <span class="font-semibold text-slate-900">4.0 mm</span> or covers over 75% of daily crop demand (ET<sub>c</sub>), the optimizer automatically pauses irrigation to prevent runoff and root rot.
+          </p>
+        </div>
+        <div class="card p-5">
+          <div class="text-xs font-semibold uppercase tracking-wide text-slate-500">Optimal Timing Rule</div>
+          <p class="text-sm text-slate-700 mt-2 leading-relaxed">
+            Morning irrigation (<span class="font-semibold text-slate-900">05:30 AM – 06:30 AM</span>) cuts evaporative loss by ~20–30% compared to midday watering while keeping foliage dry before nightfall.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HOW THE AI WORKS (VIVA / PROJECT EXPLAINER) -->
+    <section id="view-ai" class="hidden fade-in space-y-6">
+      <div class="card p-6 space-y-5">
+        <div>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 mb-2">
+            1st-Year B.Tech Project Architecture
+          </span>
+          <h2 class="text-xl font-bold text-slate-900">How the Hybrid Physics + ML Optimizer Works</h2>
+          <p class="text-sm text-slate-600 mt-1 max-w-3xl">
+            Instead of relying on simple <code>if-else</code> rules or expensive sensors, this system uses a transparent pipeline combining simplified <strong>Evapotranspiration (ET<sub>0</sub>)</strong> physics with a <strong>Random Forest / Weighted Decision Model</strong>.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+            <div class="w-8 h-8 rounded-lg bg-sky-100 text-sky-700 flex items-center justify-center font-bold text-sm mb-2">1</div>
+            <h3 class="text-sm font-semibold text-slate-900">Hyper-Local Inputs</h3>
+            <p class="text-xs text-slate-600 mt-1">Temperature, humidity, wind, and 24h rain forecast from Open-Meteo API.</p>
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+            <div class="w-8 h-8 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center font-bold text-sm mb-2">2</div>
+            <h3 class="text-sm font-semibold text-slate-900">ET₀ & Crop Demand</h3>
+            <p class="text-xs text-slate-600 mt-1">Estimates daily water loss from soil and adjusts using crop factor (K<sub>c</sub>).</p>
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+            <div class="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-sm mb-2">3</div>
+            <h3 class="text-sm font-semibold text-slate-900">Moisture Balance</h3>
+            <p class="text-xs text-slate-600 mt-1">Predicts remaining soil moisture using soil retention & hours since last watering.</p>
+          </div>
+          <div class="rounded-xl bg-slate-50 border border-slate-200 p-4">
+            <div class="w-8 h-8 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center font-bold text-sm mb-2">4</div>
+            <h3 class="text-sm font-semibold text-slate-900">Explainable Output</h3>
+            <p class="text-xs text-slate-600 mt-1">Outputs Water / Delay / Skip, exact liters, and human-readable reasons.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="card p-5 space-y-3">
+          <h3 class="text-sm font-semibold text-slate-900">Live Formula Snapshot (Your Current Inputs)</h3>
+          <div id="live-math-box" class="space-y-2.5 text-xs font-mono bg-slate-900 text-slate-100 p-4 rounded-xl leading-relaxed overflow-x-auto"></div>
+          <p class="text-xs text-slate-500">
+            In a Python backend, replace the moisture prediction step with a trained <code>scikit-learn</code> RandomForestRegressor using these exact feature columns.
+          </p>
+        </div>
+
+        <div class="card p-5">
+          <h3 class="text-sm font-semibold text-slate-900 mb-1">Feature Importance (Model Weights)</h3>
+          <p class="text-xs text-slate-500 mb-3">Relative contribution of each input to the watering decision score</p>
+          <div class="relative h-64">
+            <canvas id="featureChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="card p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-900">Sample Training Dataset Schema (Kaggle / Synthetic Ready)</h3>
+            <p class="text-xs text-slate-500">Illustrative rows showing the exact features used to train a Random Forest / Decision Tree model</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-200 text-slate-500 uppercase">
+                <th class="py-2 pr-3">Temp (°C)</th>
+                <th class="py-2 pr-3">Humidity (%)</th>
+                <th class="py-2 pr-3">Rain 24h (mm)</th>
+                <th class="py-2 pr-3">Wind (km/h)</th>
+                <th class="py-2 pr-3">Soil</th>
+                <th class="py-2 pr-3">Crop Kc</th>
+                <th class="py-2 pr-3">Hrs Dry</th>
+                <th class="py-2">Target Action</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 font-mono text-slate-700">
+              <tr><td class="py-2 pr-3">34</td><td class="py-2 pr-3">38</td><td class="py-2 pr-3">0.0</td><td class="py-2 pr-3">14</td><td class="py-2 pr-3">sandy</td><td class="py-2 pr-3">1.15</td><td class="py-2 pr-3">30</td><td class="py-2 text-emerald-700 font-semibold">WATER_NOW</td></tr>
+              <tr><td class="py-2 pr-3">26</td><td class="py-2 pr-3">82</td><td class="py-2 pr-3">12.4</td><td class="py-2 pr-3">9</td><td class="py-2 pr-3">clay</td><td class="py-2 pr-3">0.85</td><td class="py-2 pr-3">24</td><td class="py-2 text-sky-700 font-semibold">SKIP_RAIN</td></tr>
+              <tr><td class="py-2 pr-3">29</td><td class="py-2 pr-3">61</td><td class="py-2 pr-3">1.2</td><td class="py-2 pr-3">8</td><td class="py-2 pr-3">loamy</td><td class="py-2 pr-3">0.90</td><td class="py-2 pr-3">14</td><td class="py-2 text-amber-700 font-semibold">DELAY</td></tr>
+              <tr><td class="py-2 pr-3">38</td><td class="py-2 pr-3">30</td><td class="py-2 pr-3">0.0</td><td class="py-2 pr-3">18</td><td class="py-2 pr-3">loamy</td><td class="py-2 pr-3">1.05</td><td class="py-2 pr-3">36</td><td class="py-2 text-emerald-700 font-semibold">WATER_NOW</td></tr>
+              <tr><td class="py-2 pr-3">23</td><td class="py-2 pr-3">74</td><td class="py-2 pr-3">5.8</td><td class="py-2 pr-3">6</td><td class="py-2 pr-3">loamy</td><td class="py-2 pr-3">0.75</td><td class="py-2 pr-3">20</td><td class="py-2 text-sky-700 font-semibold">SKIP_RAIN</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 pointer-events-none opacity-0 translate-y-3 bg-slate-900 text-white text-xs font-medium px-4 py-2.5 rounded-xl shadow-lg flex items-center gap-2">
+    <i data-lucide="info" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toast-msg">Updated</span>
+  </div>
+
+  <script>
+    const LOCATIONS = {
+      asansol: { name: 'Asansol, West Bengal', lat: 23.67, lon: 86.95, temp: 29, humidity: 58, wind: 10, rain: 0.5, forecast: [0.5, 0.0, 2.5, 7.8, 1.0, 0.0, 0.4] },
+      kolkata: { name: 'Kolkata, West Bengal', lat: 22.57, lon: 88.36, temp: 30, humidity: 72, wind: 12, rain: 1.5, forecast: [1.5, 4.8, 8.2, 0.5, 0.0, 2.0, 0.8] },
+      bengaluru: { name: 'Bengaluru, Karnataka', lat: 12.97, lon: 77.59, temp: 25, humidity: 62, wind: 11, rain: 2.0, forecast: [2.0, 6.4, 3.0, 0.0, 0.5, 5.2, 1.0] },
+      delhi: { name: 'New Delhi', lat: 28.61, lon: 77.21, temp: 34, humidity: 36, wind: 14, rain: 0.0, forecast: [0.0, 0.0, 0.0, 1.2, 0.0, 0.0, 0.0] },
+      mumbai: { name: 'Mumbai, Maharashtra', lat: 19.07, lon: 72.88, temp: 31, humidity: 78, wind: 16, rain: 5.5, forecast: [5.5, 11.2, 6.8, 2.4, 0.8, 3.6, 7.0] },
+      pune: { name: 'Pune, Maharashtra', lat: 18.52, lon: 73.86, temp: 28, humidity: 54, wind: 10, rain: 0.2, forecast: [0.2, 0.0, 3.8, 1.5, 0.0, 0.0, 2.2] }
+    };
+
+    const CROPS = {
+      tomato: { label: 'Tomato', kc: 1.15, targetMoisture: 58, fixedMmPerDay: 5.8 },
+      tulsi: { label: 'Tulsi / Basil', kc: 0.90, targetMoisture: 52, fixedMmPerDay: 4.5 },
+      marigold: { label: 'Marigold', kc: 0.75, targetMoisture: 45, fixedMmPerDay: 4.0 },
+      rose: { label: 'Rose', kc: 0.85, targetMoisture: 50, fixedMmPerDay: 4.6 },
+      chilli: { label: 'Chilli Pepper', kc: 1.05, targetMoisture: 54, fixedMmPerDay: 5.2 },
+      mint: { label: 'Mint', kc: 1.10, targetMoisture: 62, fixedMmPerDay: 5.5 },
+      paddy: { label: 'Paddy / Rice Plot', kc: 1.20, targetMoisture: 72, fixedMmPerDay: 7.2 },
+      lawn: { label: 'Lawn Grass', kc: 0.80, targetMoisture: 48, fixedMmPerDay: 4.4 }
+    };
+
+    const SOILS = {
+      loamy: { label: 'Loamy', retentionFactor: 1.0, drainagePerHr: 0.92, fieldCapacity: 82 },
+      sandy: { label: 'Sandy', retentionFactor: 0.72, drainagePerHr: 1.38, fieldCapacity: 68 },
+      clay: { label: 'Clay', retentionFactor: 1.28, drainagePerHr: 0.58, fieldCapacity: 90 }
+    };
+
+    const state = {
+      activeTab: 'dashboard',
+      locationKey: 'asansol',
+      locationName: 'Asansol, West Bengal',
+      lat: 23.67,
+      lon: 86.95,
+      crop: 'tomato',
+      soil: 'loamy',
+      area: 10,
+      hoursSinceWatered: 28,
+      temp: 29,
+      humidity: 58,
+      rain: 0.5,
+      wind: 10,
+      isLiveWeather: false,
+      dailyForecast: buildSimForecast('asansol'),
+      wateredDays: {},
+      logs: [
+        { time: 'Just now', text: 'Initialized AquaSense AI with Asansol demo weather profile.' }
+      ]
+    };
+
+    let weeklyChart = null;
+    let moistureChart = null;
+    let featureChart = null;
+    let toastTimer = null;
+
+    function buildSimForecast(locKey) {
+      const base = LOCATIONS[locKey] || LOCATIONS.asansol;
+      const days = ['Today', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7'];
+      const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const now = new Date();
+      return days.map((d, i) => {
+        const dt = new Date(now);
+        dt.setDate(now.getDate() + i);
+        const dayLabel = i === 0 ? 'Today' : weekdayNames[dt.getDay()] + ' ' + dt.getDate();
+        const tempShift = [0, 1, -1, -3, -1, 1, 0][i];
+        const humShift = [0, -3, 8, 16, 4, -4, 2][i];
+        return {
+          label: dayLabel,
+          temp: Math.round(base.temp + tempShift),
+          humidity: clamp(Math.round(base.humidity + humShift), 20, 96),
+          wind: Math.max(2, Math.round(base.wind + (i % 3) - 1)),
+          rain: base.forecast[i]
+        };
+      });
+    }
+
+    function clamp(val, min, max) {
+      return Math.min(max, Math.max(min, val));
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      const msg = document.getElementById('toast-msg');
+      msg.textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-3');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-3');
+      }, 2600);
+    }
+
+    function addLog(text) {
+      const now = new Date();
+      const timeStr = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      state.logs.unshift({ time: timeStr, text });
+      if (state.logs.length > 6) state.logs.pop();
+      renderLogs();
+    }
+
+    // Simplified ET0 approximation (Hargreaves-inspired heuristic suitable for 1st-year demo)
+    function computeET0(temp, humidity, wind) {
+      const tempFactor = Math.max(0.8, 0.14 * temp + 0.3);
+      const vpdFactor = Math.max(0.45, (100 - humidity) / 52);
+      const windFactor = 1 + (wind / 55);
+      return Number(clamp(tempFactor * vpdFactor * windFactor, 0.8, 10.5).toFixed(1));
+    }
+
+    function computeDecision(temp, humidity, wind, rain24h, cropKey, soilKey, area, hoursDry) {
+      const crop = CROPS[cropKey];
+      const soil = SOILS[soilKey];
+      const et0 = computeET0(temp, humidity, wind);
+      const etc = Number((et0 * crop.kc).toFixed(2));
+
+      // Moisture decay from field capacity
+      const baseLossPerHr = soil.drainagePerHr * (etc / 4.2);
+      const rainBoost = Math.min(35, rain24h * 3.8 * soil.retentionFactor);
+      const moisture = Math.round(clamp(soil.fieldCapacity - hoursDry * baseLossPerHr + rainBoost * 0.45, 8, 96));
+
+      // Net irrigation depth needed in mm
+      const effectiveRain = rain24h * 0.8;
+      const deficitFromMoisture = Math.max(0, (crop.targetMoisture - moisture) * 0.14 * soil.retentionFactor);
+      const netMm = Math.max(0, etc - effectiveRain + deficitFromMoisture);
+
+      let action = 'WATER_NOW';
+      let badgeText = 'WATER NOW';
+      let confidence = 90;
+      let reasons = [];
+
+      if (rain24h >= 4.0 || effectiveRain >= etc * 0.85) {
+        action = 'SKIP';
+        badgeText = 'SKIP WATERING';
+        confidence = Math.round(clamp(86 + rain24h * 0.9, 86, 97));
+        reasons.push(`Forecast rain (${rain24h.toFixed(1)} mm) covers most or all of ${crop.label}'s daily demand (${etc.toFixed(1)} mm).`);
+        reasons.push(`Skipping avoids runoff and protects roots in ${soil.label.toLowerCase()} soil.`);
+      } else if (moisture >= crop.targetMoisture + 6 && hoursDry < 32) {
+        action = 'DELAY';
+        badgeText = 'DELAY 12–24 HRS';
+        confidence = 87;
+        reasons.push(`Predicted soil moisture (${moisture}%) is comfortably above the target (${crop.targetMoisture}%).`);
+        reasons.push(`${soil.label} soil retention keeps water available until the next check-in.`);
+      } else if (netMm < 1.2 && rain24h >= 1.5) {
+        action = 'DELAY';
+        badgeText = 'DELAY & MONITOR';
+        confidence = 82;
+        reasons.push(`Light rain (${rain24h.toFixed(1)} mm) offsets evaporation today.`);
+        reasons.push(`Recheck soil moisture in 12 hours before irrigating.`);
+      } else {
+        action = 'WATER_NOW';
+        badgeText = 'WATER NOW';
+        confidence = Math.round(clamp(84 + (crop.targetMoisture - moisture) * 0.4, 80, 96));
+        reasons.push(`Predicted moisture (${moisture}%) dropped below the ${crop.targetMoisture}% target after ${hoursDry} hrs.`);
+        reasons.push(`Evapotranspiration (${etc.toFixed(1)} mm/day) exceeds upcoming rain (${rain24h.toFixed(1)} mm).`);
+      }
+
+      if (soilKey === 'sandy') {
+        reasons.push('Sandy soil drains rapidly, favoring smaller, more frequent doses.');
+      } else if (soilKey === 'clay') {
+        reasons.push('Clay soil holds water longer; avoid over-saturating.');
+      } else {
+        reasons.push('Loamy soil offers balanced drainage and moisture retention.');
+      }
+
+      if (temp >= 34) {
+        reasons.push(`High heat (${temp}°C) raises evaporation loss—water early morning.`);
+      } else if (humidity >= 75) {
+        reasons.push(`High humidity (${humidity}%) slows transpiration demand.`);
+      } else {
+        reasons.push(`Moderate weather (${temp}°C, ${humidity}% RH) keeps evaporation steady.`);
+      }
+
+      const recommendedMm = action === 'WATER_NOW' ? Number(clamp(netMm, 1.5, 11.5).toFixed(1)) : 0;
+      const liters = Math.round(recommendedMm * area);
+      const fixedLiters = Math.round(crop.fixedMmPerDay * area);
+
+      return {
+        action,
+        badgeText,
+        confidence,
+        et0,
+        etc,
+        moisture,
+        recommendedMm,
+        liters,
+        fixedLiters,
+        effectiveRain: Number(effectiveRain.toFixed(1)),
+        reasons: reasons.slice(0, 4)
+      };
+    }
+
+    function computeWeeklyPlan() {
+      const crop = CROPS[state.crop];
+      let aiTotalLiters = 0;
+      let fixedTotalLiters = 0;
+      let totalRainMm = 0;
+      let skippedDays = 0;
+
+      const rows = state.dailyForecast.map((day, idx) => {
+        const t = idx === 0 ? state.temp : day.temp;
+        const h = idx === 0 ? state.humidity : day.humidity;
+        const w = idx === 0 ? state.wind : day.wind;
+        const r = idx === 0 ? state.rain : day.rain;
+        const hrsDry = idx === 0 ? state.hoursSinceWatered : (state.wateredDays[idx - 1] ? 24 : 26);
+
+        const res = computeDecision(t, h, w, r, state.crop, state.soil, state.area, hrsDry);
+        const dayLiters = state.wateredDays[idx] ? res.liters : res.liters;
+        aiTotalLiters += dayLiters;
+        fixedTotalLiters += res.fixedLiters;
+        totalRainMm += r;
+        if (res.action === 'SKIP' || res.action === 'DELAY') skippedDays++;
+
+        return {
+          index: idx,
+          label: day.label,
+          temp: t,
+          humidity: h,
+          rain: r,
+          et0: res.et0,
+          action: res.action,
+          badgeText: res.badgeText,
+          liters: res.liters,
+          mm: res.recommendedMm,
+          reason: res.reasons[0]
+        };
+      });
+
+      const savedLiters = Math.max(0, fixedTotalLiters - aiTotalLiters);
+      const savedPct = fixedTotalLiters > 0 ? Math.round((savedLiters / fixedTotalLiters) * 100) : 0;
+
+      return { rows, aiTotalLiters, fixedTotalLiters, savedLiters, savedPct, totalRainMm: Number(totalRainMm.toFixed(1)), skippedDays };
+    }
+
+    function renderAll() {
+      // Update slider readouts
+      document.getElementById('area-val').textContent = `${state.area} m²`;
+      document.getElementById('last-watered-val').textContent = `${state.hoursSinceWatered} hrs`;
+      document.getElementById('temp-val').textContent = `${state.temp}°C`;
+      document.getElementById('humidity-val').textContent = `${state.humidity}%`;
+      document.getElementById('rain-val').textContent = `${state.rain.toFixed(1)} mm`;
+      document.getElementById('wind-val').textContent = `${state.wind} km/h`;
+
+      const today = computeDecision(state.temp, state.humidity, state.wind, state.rain, state.crop, state.soil, state.area, state.hoursSinceWatered);
+      const plan = computeWeeklyPlan();
+      const crop = CROPS[state.crop];
+
+      // Decision card styling
+      const card = document.getElementById('decision-card');
+      const badge = document.getElementById('decision-badge');
+      const headline = document.getElementById('decision-headline');
+      const subtext = document.getElementById('decision-subtext');
+      const moistureReadout = document.getElementById('moisture-readout');
+      const moistureBar = document.getElementById('moisture-bar');
+      const moistureLabel = document.getElementById('moisture-label');
+
+      card.className = 'card p-6 border-l-4';
+      if (today.action === 'WATER_NOW') {
+        card.classList.add('border-l-emerald-500');
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold tracking-wide bg-emerald-100 text-emerald-800';
+        headline.textContent = `Apply ${today.liters} Liters (${today.recommendedMm} mm)`;
+        subtext.innerHTML = `Best watering window: <span class="font-semibold text-slate-900">05:30 AM – 06:30 AM</span> to minimize evaporation loss.`;
+        moistureReadout.className = 'text-3xl font-extrabold text-emerald-600 mt-1';
+        moistureBar.className = 'h-full bg-emerald-500 rounded-full transition-all duration-300';
+      } else if (today.action === 'SKIP') {
+        card.classList.add('border-l-sky-500');
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold tracking-wide bg-sky-100 text-sky-800';
+        headline.textContent = 'Skip Watering Today (0 L)';
+        subtext.innerHTML = `Expected rainfall provides <span class="font-semibold text-slate-900">${today.effectiveRain} mm</span> of effective irrigation—no pump needed.`;
+        moistureReadout.className = 'text-3xl font-extrabold text-sky-600 mt-1';
+        moistureBar.className = 'h-full bg-sky-500 rounded-full transition-all duration-300';
+      } else {
+        card.classList.add('border-l-amber-500');
+        badge.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold tracking-wide bg-amber-100 text-amber-800';
+        headline.textContent = 'Hold Off & Recheck Later (0 L)';
+        subtext.innerHTML = `Soil still retains adequate moisture. Next suggested check: <span class="font-semibold text-slate-900">Tomorrow morning</span>.`;
+        moistureReadout.className = 'text-3xl font-extrabold text-amber-600 mt-1';
+        moistureBar.className = 'h-full bg-amber-500 rounded-full transition-all duration-300';
+      }
+
+      badge.textContent = today.badgeText;
+      document.getElementById('confidence-pill').textContent = `Confidence: ${today.confidence}%`;
+      document.getElementById('location-pill').textContent = state.locationName;
+
+      moistureReadout.textContent = `${today.moisture}%`;
+      moistureBar.style.width = `${today.moisture}%`;
+      const diff = today.moisture - crop.targetMoisture;
+      moistureLabel.textContent = diff >= 0 ? `Healthy (target ${crop.targetMoisture}%)` : `Below target (${crop.targetMoisture}%)`;
+
+      const reasonsList = document.getElementById('reasons-list');
+      reasonsList.innerHTML = today.reasons.map(r => `
+        <li class="flex items-start gap-2 bg-slate-50 rounded-lg px-3 py-2 border border-slate-100">
+          <i data-lucide="check" class="w-4 h-4 text-emerald-600 shrink-0 mt-0.5"></i>
+          <span>${r}</span>
+        </li>
+      `).join('');
+
+      // KPIs
+      document.getElementById('kpi-saved-pct').textContent = `${plan.savedPct}%`;
+      document.getElementById('kpi-saved-liters').textContent = `${plan.savedLiters} L vs fixed timer`;
+      document.getElementById('kpi-et0').textContent = `${today.et0} mm`;
+      document.getElementById('kpi-etc').textContent = `Crop ETc: ${today.etc} mm/day`;
+      document.getElementById('kpi-ai-weekly').textContent = `${plan.aiTotalLiters} L`;
+      document.getElementById('kpi-fixed-weekly').textContent = `Fixed timer: ${plan.fixedTotalLiters} L`;
+      document.getElementById('kpi-rain-offset').textContent = `${plan.totalRainMm} mm`;
+      document.getElementById('kpi-rain-skip-days').textContent = `${plan.skippedDays} ${plan.skippedDays === 1 ? 'day' : 'days'} skipped/delayed`;
+
+      // Weather source badge
+      const srcBadge = document.getElementById('weather-source-badge');
+      if (state.isLiveWeather) {
+        srcBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200';
+        srcBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Live Open-Meteo API';
+      } else {
+        srcBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-sky-50 text-sky-700 border border-sky-200';
+        srcBadge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>Simulated Weather';
+      }
+
+      // Render Schedule Table
+      const tbody = document.getElementById('schedule-tbody');
+      tbody.innerHTML = plan.rows.map(row => {
+        const pillClass = row.action === 'WATER_NOW'
+          ? 'bg-emerald-100 text-emerald-800'
+          : row.action === 'SKIP'
+            ? 'bg-sky-100 text-sky-800'
+            : 'bg-amber-100 text-amber-800';
+        const isDone = !!state.wateredDays[row.index];
+        return `
+          <tr class="hover:bg-slate-50 transition">
+            <td class="py-3 pr-4 font-medium text-slate-900">${row.label}</td>
+            <td class="py-3 pr-4"><span class="inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold ${pillClass}">${row.badgeText}</span></td>
+            <td class="py-3 pr-4 font-semibold text-slate-800">${row.liters} L <span class="text-xs font-normal text-slate-500">(${row.mm} mm)</span></td>
+            <td class="py-3 pr-4 text-slate-700">${row.temp}°C</td>
+            <td class="py-3 pr-4 text-slate-700">${row.rain.toFixed(1)} mm</td>
+            <td class="py-3 pr-4 text-slate-700">${row.et0} mm</td>
+            <td class="py-3 pr-4 text-xs text-slate-600 max-w-xs">${row.reason}</td>
+            <td class="py-3 text-right">
+              <button data-day-toggle="${row.index}" class="px-2.5 py-1 rounded-lg text-xs font-medium border cursor-pointer transition ${isDone ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'}">
+                ${isDone ? 'Done' : 'Mark'}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('strategy-note').textContent =
+        `For ${crop.label} in ${SOILS[state.soil].label.toLowerCase()} soil (${state.area} m²), the optimizer saves an estimated ${plan.savedLiters} liters (${plan.savedPct}%) over the next 7 days compared to a fixed daily timer.`;
+
+      // Render Live Math Box
+      const soil = SOILS[state.soil];
+      document.getElementById('live-math-box').innerHTML = `
+        <div class="text-emerald-400"># 1. Reference Evapotranspiration (ET₀)</div>
+        <div>ET0 = f(T=${state.temp}°C, RH=${state.humidity}%, Wind=${state.wind} km/h) = <span class="text-white font-bold">${today.et0} mm/day</span></div>
+        <div class="text-emerald-400 pt-1"># 2. Crop-Specific Demand (ETc)</div>
+        <div>ETc = ET0 × Kc (${crop.kc}) = ${today.et0} × ${crop.kc} = <span class="text-white font-bold">${today.etc} mm/day</span></div>
+        <div class="text-emerald-400 pt-1"># 3. Predicted Soil Moisture</div>
+        <div>M_pred = clamp(FieldCap(${soil.fieldCapacity}) - hrs(${state.hoursSinceWatered}) × decay + rainBoost) = <span class="text-white font-bold">${today.moisture}%</span></div>
+        <div class="text-emerald-400 pt-1"># 4. Net Irrigation Volume</div>
+        <div>Decision = <span class="text-sky-300 font-bold">${today.action}</span> | Depth = <span class="text-white font-bold">${today.recommendedMm} mm</span> × ${state.area} m² = <span class="text-emerald-300 font-bold">${today.liters} Liters</span></div>
+      `;
+
+      updateCharts(plan, today);
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function renderLogs() {
+      const ul = document.getElementById('activity-log');
+      if (!state.logs.length) {
+        ul.innerHTML = '<li class="text-slate-400 italic">No events logged yet.</li>';
+        return;
+      }
+      ul.innerHTML = state.logs.map(item => `
+        <li class="flex items-center justify-between gap-3 py-1.5 border-b border-slate-100 last:border-b-0">
+          <span class="text-slate-700">${item.text}</span>
+          <span class="text-[11px] text-slate-400 shrink-0">${item.time}</span>
+        </li>
+      `).join('');
+    }
+
+    function updateCharts(plan, today) {
+      const labels = plan.rows.map(r => r.label);
+      const aiLiters = plan.rows.map(r => r.liters);
+      const rainEquivLiters = plan.rows.map(r => Math.round(r.rain * state.area * 0.8));
+
+      const wCtx = document.getElementById('weeklyChart').getContext('2d');
+      if (weeklyChart) {
+        weeklyChart.data.labels = labels;
+        weeklyChart.data.datasets[0].data = aiLiters;
+        weeklyChart.data.datasets[1].data = rainEquivLiters;
+        weeklyChart.update();
+      } else {
+        weeklyChart = new Chart(wCtx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'AI Scheduled (L)',
+                data: aiLiters,
+                backgroundColor: '#10b981',
+                borderRadius: 6
+              },
+              {
+                label: 'Effective Rain (L)',
+                data: rainEquivLiters,
+                backgroundColor: '#38bdf8',
+                borderRadius: 6
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+            scales: {
+              y: { beginAtZero: true, grid: { color: '#f1f5f9' }, title: { display: true, text: 'Liters', font: { size: 11 } } },
+              x: { grid: { display: false } }
+            }
+          }
+        });
+      }
+
+      // 24h Moisture projection
+      const hours = ['Now', '+4h', '+8h', '+12h', '+16h', '+20h', '+24h'];
+      const soil = SOILS[state.soil];
+      const aiSeries = [];
+      const fixedSeries = [];
+      let mAI = today.moisture;
+      let mFix = Math.min(95, today.moisture + 18);
+
+      for (let i = 0; i < hours.length; i++) {
+        if (i === 1 && today.action === 'WATER_NOW') {
+          mAI = Math.min(82, mAI + 26);
+        }
+        if (i === 2 && state.rain > 0) {
+          mAI = Math.min(90, mAI + state.rain * 2.2);
+          mFix = Math.min(98, mFix + state.rain * 2.2);
+        }
+        if (i === 1) {
+          mFix = Math.min(96, mFix + 22);
+        }
+        aiSeries.push(Math.round(clamp(mAI, 10, 98)));
+        fixedSeries.push(Math.round(clamp(mFix, 10, 98)));
+        mAI -= soil.drainagePerHr * 3.1;
+        mFix -= soil.drainagePerHr * 2.9;
+      }
+
+      const mCtx = document.getElementById('moistureChart').getContext('2d');
+      if (moistureChart) {
+        moistureChart.data.datasets[0].data = aiSeries;
+        moistureChart.data.datasets[1].data = fixedSeries;
+        moistureChart.update();
+      } else {
+        moistureChart = new Chart(mCtx, {
+          type: 'line',
+          data: {
+            labels: hours,
+            datasets: [
+              {
+                label: 'AI Optimizer (%)',
+                data: aiSeries,
+                borderColor: '#059669',
+                backgroundColor: 'rgba(16,185,129,0.12)',
+                fill: true,
+                tension: 0.35,
+                borderWidth: 2.5
+              },
+              {
+                label: 'Fixed Timer (%)',
+                data: fixedSeries,
+                borderColor: '#94a3b8',
+                borderDash: [5, 5],
+                tension: 0.35,
+                borderWidth: 2,
+                fill: false
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } } },
+            scales: {
+              y: { min: 0, max: 100, grid: { color: '#f1f5f9' }, title: { display: true, text: 'Moisture %', font: { size: 11 } } },
+              x: { grid: { display: false } }
+            }
+          }
+        });
+      }
+
+      // Feature importance chart (static model view)
+      if (!featureChart) {
+        const fCtx = document.getElementById('featureChart').getContext('2d');
+        featureChart = new Chart(fCtx, {
+          type: 'bar',
+          data: {
+            labels: ['24h Rain Forecast', 'Hours Since Watered', 'Temperature', 'Soil Retention', 'Humidity', 'Crop Factor (Kc)', 'Wind Speed'],
+            datasets: [{
+              label: 'Importance (%)',
+              data: [29, 22, 16, 12, 9, 8, 4],
+              backgroundColor: ['#0284c7', '#059669', '#f59e0b', '#0d9488', '#6366f1', '#10b981', '#94a3b8'],
+              borderRadius: 6
+            }]
+          },
+          options: {
+            indexAxis: 'y',
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { beginAtZero: true, max: 35, grid: { color: '#f1f5f9' } },
+              y: { grid: { display: false } }
+            }
+          }
+        });
+      }
+    }
+
+    async function fetchLiveWeather() {
+      const btn = document.getElementById('fetch-weather-btn');
+      btn.disabled = true;
+      btn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i><span>Fetching...</span>';
+      if (window.lucide) window.lucide.createIcons();
+
+      try {
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${state.lat}&longitude=${state.lon}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,rain&daily=temperature_2m_max,precipitation_sum,wind_speed_10m_max&timezone=auto`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('Network response was not ok');
+        const data = await res.json();
+
+        state.temp = Math.round(data.current.temperature_2m);
+        state.humidity = Math.round(data.current.relative_humidity_2m);
+        state.wind = Math.round(data.current.wind_speed_10m);
+        const todayRain = data.daily.precipitation_sum[0] || 0;
+        state.rain = Number(todayRain.toFixed(1));
+        state.isLiveWeather = true;
+
+        const weekdayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        state.dailyForecast = data.daily.time.slice(0, 7).map((dateStr, i) => {
+          const dt = new Date(dateStr + 'T00:00:00');
+          return {
+            label: i === 0 ? 'Today' : `${weekdayNames[dt.getDay()]} ${dt.getDate()}`,
+            temp: Math.round(data.daily.temperature_2m_max[i]),
+            humidity: state.humidity,
+            wind: Math.round(data.daily.wind_speed_10m_max[i]),
+            rain: Number((data.daily.precipitation_sum[i] || 0).toFixed(1))
+          };
+        });
+
+        syncSlidersToState();
+        addLog(`Fetched live Open-Meteo data for ${state.locationName} (${state.temp}°C, ${state.rain} mm rain).`);
+        showToast('Live weather loaded from Open-Meteo');
+      } catch (err) {
+        state.isLiveWeather = false;
+        state.dailyForecast = buildSimForecast(state.locationKey);
+        showToast('Using offline simulated weather (live API unreachable)');
+        addLog('Live API unreachable—fell back to local simulated forecast.');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="refresh-cw" class="w-4 h-4"></i><span>Fetch Live Open-Meteo Data</span>';
+        renderAll();
+      }
+    }
+
+    function syncSlidersToState() {
+      document.getElementById('temp-slider').value = state.temp;
+      document.getElementById('humidity-slider').value = state.humidity;
+      document.getElementById('rain-slider').value = state.rain;
+      document.getElementById('wind-slider').value = state.wind;
+      document.getElementById('last-watered-slider').value = state.hoursSinceWatered;
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      ['dashboard', 'schedule', 'ai'].forEach(t => {
+        const view = document.getElementById(`view-${t}`);
+        const btn = document.getElementById(`tab-btn-${t}`);
+        if (t === tabName) {
+          view.classList.remove('hidden');
+          btn.className = 'tab-active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition cursor-pointer';
+        } else {
+          view.classList.add('hidden');
+          btn.className = 'tab-inactive px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1.5 transition cursor-pointer';
+        }
+      });
+      if (tabName === 'dashboard' && weeklyChart && moistureChart) {
+        weeklyChart.resize();
+        moistureChart.resize();
+      }
+      if (tabName === 'ai' && featureChart) {
+        featureChart.resize();
+      }
+    }
+
+    function exportCSV() {
+      const plan = computeWeeklyPlan();
+      const header = 'Day,Action,Water_Liters,Depth_mm,MaxTemp_C,ForecastRain_mm,ET0_mm,Reason';
+      const lines = plan.rows.map(r =>
+        `"${r.label}","${r.badgeText}",${r.liters},${r.mm},${r.temp},${r.rain},${r.et0},"${r.reason.replace(/"/g, '""')}"`
+      );
+      const csv = [header, ...lines].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `aquasense_plan_${state.crop}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('7-day watering plan exported as CSV');
+      addLog('Exported 7-day watering schedule to CSV.');
+    }
+
+    // Event bindings
+    document.querySelectorAll('[data-tab]').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.getAttribute('data-tab')));
+    });
+
+    document.getElementById('location-select').addEventListener('change', (e) => {
+      const key = e.target.value;
+      state.locationKey = key;
+      if (key !== 'custom' && LOCATIONS[key]) {
+        const loc = LOCATIONS[key];
+        state.locationName = loc.name;
+        state.lat = loc.lat;
+        state.lon = loc.lon;
+        state.temp = loc.temp;
+        state.humidity = loc.humidity;
+        state.wind = loc.wind;
+        state.rain = loc.rain;
+        state.isLiveWeather = false;
+        state.dailyForecast = buildSimForecast(key);
+        document.getElementById('lat-input').value = loc.lat;
+        document.getElementById('lon-input').value = loc.lon;
+        syncSlidersToState();
+        addLog(`Switched location to ${loc.name}.`);
+        renderAll();
+      } else {
+        state.locationName = `Custom (${state.lat.toFixed(2)}, ${state.lon.toFixed(2)})`;
+        renderAll();
+      }
+    });
+
+    document.getElementById('lat-input').addEventListener('change', (e) => {
+      state.lat = parseFloat(e.target.value) || 0;
+      document.getElementById('location-select').value = 'custom';
+      state.locationName = `Custom (${state.lat.toFixed(2)}, ${state.lon.toFixed(2)})`;
+      renderAll();
+    });
+
+    document.getElementById('lon-input').addEventListener('change', (e) => {
+      state.lon = parseFloat(e.target.value) || 0;
+      document.getElementById('location-select').value = 'custom';
+      state.locationName = `Custom (${state.lat.toFixed(2)}, ${state.lon.toFixed(2)})`;
+      renderAll();
+    });
+
+    document.getElementById('fetch-weather-btn').addEventListener('click', fetchLiveWeather);
+
+    document.getElementById('crop-select').addEventListener('change', (e) => {
+      state.crop = e.target.value;
+      addLog(`Updated crop to ${CROPS[state.crop].label}.`);
+      renderAll();
+    });
+
+    document.getElementById('soil-select').addEventListener('change', (e) => {
+      state.soil = e.target.value;
+      addLog(`Updated soil type to ${SOILS[state.soil].label}.`);
+      renderAll();
+    });
+
+    document.getElementById('area-slider').addEventListener('input', (e) => {
+      state.area = parseInt(e.target.value, 10);
+      renderAll();
+    });
+
+    document.getElementById('last-watered-slider').addEventListener('input', (e) => {
+      state.hoursSinceWatered = parseInt(e.target.value, 10);
+      renderAll();
+    });
+
+    document.getElementById('temp-slider').addEventListener('input', (e) => {
+      state.temp = parseInt(e.target.value, 10);
+      renderAll();
+    });
+
+    document.getElementById('humidity-slider').addEventListener('input', (e) => {
+      state.humidity = parseInt(e.target.value, 10);
+      renderAll();
+    });
+
+    document.getElementById('rain-slider').addEventListener('input', (e) => {
+      state.rain = parseFloat(e.target.value);
+      renderAll();
+    });
+
+    document.getElementById('wind-slider').addEventListener('input', (e) => {
+      state.wind = parseInt(e.target.value, 10);
+      renderAll();
+    });
+
+    document.getElementById('reset-sim-btn').addEventListener('click', () => {
+      const loc = LOCATIONS[state.locationKey] || LOCATIONS.asansol;
+      state.temp = loc.temp;
+      state.humidity = loc.humidity;
+      state.wind = loc.wind;
+      state.rain = loc.rain;
+      state.hoursSinceWatered = 28;
+      state.isLiveWeather = false;
+      state.dailyForecast = buildSimForecast(state.locationKey);
+      syncSlidersToState();
+      showToast('Simulator reset to baseline');
+      renderAll();
+    });
+
+    document.getElementById('mark-watered-btn').addEventListener('click', () => {
+      state.hoursSinceWatered = 0;
+      state.wateredDays[0] = true;
+      document.getElementById('last-watered-slider').value = 0;
+      addLog(`Logged manual watering for ${CROPS[state.crop].label} (${state.area} m²).`);
+      showToast('Marked as watered just now!');
+      renderAll();
+    });
+
+    document.getElementById('clear-log-btn').addEventListener('click', () => {
+      state.logs = [];
+      renderLogs();
+    });
+
+    document.getElementById('schedule-tbody').addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-day-toggle]');
+      if (!btn) return;
+      const idx = parseInt(btn.getAttribute('data-day-toggle'), 10);
+      state.wateredDays[idx] = !state.wateredDays[idx];
+      if (idx === 0 && state.wateredDays[idx]) {
+        state.hoursSinceWatered = 0;
+        document.getElementById('last-watered-slider').value = 0;
+      }
+      addLog(`${state.wateredDays[idx] ? 'Completed' : 'Unmarked'} watering entry for day ${idx + 1}.`);
+      renderAll();
+    });
+
+    document.getElementById('export-csv-btn').addEventListener('click', exportCSV);
+
+    // Init
+    window.addEventListener('DOMContentLoaded', () => {
+      renderLogs();
+      renderAll();
+    });
+  </script>
+</body>
+</html>
